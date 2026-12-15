@@ -1,0 +1,107 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  ADMIN
+  KASIR
+}
+
+model User {
+  id           String        @id @default(uuid())
+  nama         String
+  username     String        @unique
+  passwordHash String        @map("password_hash")
+  role         Role          @default(KASIR)
+  isActive     Boolean       @default(true) @map("is_active")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  transactions Transaction[]
+
+  @@map("users")
+}
+
+model Category {
+  id        String    @id @default(uuid())
+  nama      String
+  createdAt DateTime  @default(now()) @map("created_at")
+  products  Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id         String            @id @default(uuid())
+  sku        String            @unique
+  barcode    String?           @unique
+  nama       String
+  categoryId String?           @map("category_id")
+  category   Category?         @relation(fields: [categoryId], references: [id])
+  hargaJual  Int               @map("harga_jual")
+  hargaModal Int               @default(0) @map("harga_modal")
+  stok       Int               @default(0)
+  isActive   Boolean           @default(true) @map("is_active")
+  createdAt  DateTime          @default(now()) @map("created_at")
+  updatedAt  DateTime          @updatedAt @map("updated_at")
+  items      TransactionItem[]
+
+  @@index([categoryId])
+  @@index([isActive, nama])
+  @@map("products")
+}
+
+model Transaction {
+  id          String            @id // UUID dibuat di client (idempotent)
+  kasirId     String            @map("kasir_id")
+  kasir       User              @relation(fields: [kasirId], references: [id])
+  subtotal    Int
+  diskon      Int               @default(0)
+  total       Int
+  metodeBayar String            @default("cash") @map("metode_bayar")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  receivedAt  DateTime          @default(now()) @map("received_at")
+  items       TransactionItem[]
+
+  @@index([createdAt])
+  @@index([kasirId])
+  @@map("transactions")
+}
+
+model TransactionItem {
+  id            String      @id @default(uuid())
+  transactionId String      @map("transaction_id")
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  productId     String?     @map("product_id")
+  product       Product?    @relation(fields: [productId], references: [id])
+  namaSnapshot  String      @map("nama_snapshot")
+  hargaSnapshot Int         @map("harga_snapshot")
+  qty           Int
+  subtotal      Int
+
+  @@index([transactionId])
+  @@index([productId])
+  @@index([transactionId, productId])
+  @@map("transaction_items")
+}
+
+model Setting {
+  id          String  @id @default("store")
+  namaToko    String  @map("nama_toko")
+  alamat      String?
+  telepon     String?
+  footerStruk String? @map("footer_struk")
+
+  @@map("settings")
+}
+
+model Heartbeat {
+  id       String   @id @default(uuid())
+  pingedAt DateTime @default(now()) @map("pinged_at")
+
+  @@map("heartbeat")
+}
